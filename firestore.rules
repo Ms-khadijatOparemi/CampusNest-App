@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'khadijatoparemi.career@gmail.com'
+      );
+    }
+
+    // Entity validators
+    function isValidPreferences(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll(['institution', 'preferredArea', 'minRent', 'maxRent', 'roomTypes', 'mustHave']) &&
+        prefs.keys().hasOnly(['institution', 'preferredArea', 'minRent', 'maxRent', 'roomTypes', 'mustHave']) &&
+        prefs.institution is string && prefs.institution.size() <= 80 &&
+        prefs.preferredArea is string && prefs.preferredArea.size() <= 100 &&
+        prefs.minRent is number && prefs.minRent >= 0 && prefs.minRent <= 100000000 &&
+        prefs.maxRent is number && prefs.maxRent >= 0 && prefs.maxRent <= 100000000 &&
+        prefs.roomTypes is list && prefs.roomTypes.size() <= 6 &&
+        (prefs.roomTypes.size() == 0 || prefs.roomTypes[0] is string) &&
+        prefs.mustHave is list && prefs.mustHave.size() <= 8 &&
+        (prefs.mustHave.size() == 0 || prefs.mustHave[0] is string);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'role', 'fullName', 'phone', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'role', 'providerType', 'fullName', 'phone', 'email',
+          'idDocType', 'idNumber', 'preferences', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.role in ['student', 'provider'] &&
+        (!('providerType' in data) || data.providerType in ['', 'landlord', 'agent']) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        (!('idDocType' in data) || (data.idDocType is string && data.idDocType.size() <= 40)) &&
+        (!('idNumber' in data) || (data.idNumber is string && data.idNumber.size() <= 40)) &&
+        (!('preferences' in data) || isValidPreferences(data.preferences)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'id', 'providerId', 'providerName', 'providerRole', 'title', 'propertyType',
+          'address', 'institution', 'walkMinutes', 'roomsAvailable', 'facilities',
+          'photos', 'hasWalkthroughVideo', 'rentAmount', 'rentPeriod', 'agencyFee',
+          'agreementFee', 'cautionFee', 'serviceCharge', 'inspectionFee',
+          'totalMoveIn', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'providerId', 'providerName', 'providerRole', 'contactPhone',
+          'title', 'propertyType', 'address', 'institution', 'walkMinutes',
+          'roomsAvailable', 'facilities', 'photos', 'hasWalkthroughVideo',
+          'rentAmount', 'rentPeriod', 'agencyFee', 'agreementFee', 'cautionFee',
+          'serviceCharge', 'inspectionFee', 'totalMoveIn', 'status',
+          'rentedByName', 'rentedByPhone', 'rentedByStudentId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.providerId) &&
+        data.providerName is string && data.providerName.size() >= 2 && data.providerName.size() <= 100 &&
+        data.providerRole in ['landlord', 'agent'] &&
+        (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 24)) &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+        data.propertyType in ['Self-contain', 'Single room', 'Room and parlour', 'Flat', 'Shared room', 'Mini flat', 'Shared flat'] &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 180 &&
+        data.institution is string && data.institution.size() >= 2 && data.institution.size() <= 80 &&
+        data.walkMinutes is number && data.walkMinutes >= 1 && data.walkMinutes <= 180 &&
+        data.roomsAvailable is number && data.roomsAvailable >= 0 && data.roomsAvailable <= 100 &&
+        data.facilities is list && data.facilities.size() <= 8 &&
+        (data.facilities.size() == 0 || data.facilities[0] is string) &&
+        data.photos is list && data.photos.size() >= 1 && data.photos.size() <= 6 &&
+        (data.photos[0] is string && data.photos[0].size() <= 300) &&
+        data.hasWalkthroughVideo is bool &&
+        data.rentAmount is number && data.rentAmount >= 1000 && data.rentAmount <= 50000000 &&
+        data.rentPeriod in ['year', 'session', 'semester', 'month'] &&
+        data.agencyFee is number && data.agencyFee >= 0 && data.agencyFee <= 20000000 &&
+        data.agreementFee is number && data.agreementFee >= 0 && data.agreementFee <= 20000000 &&
+        data.cautionFee is number && data.cautionFee >= 0 && data.cautionFee <= 20000000 &&
+        data.serviceCharge is number && data.serviceCharge >= 0 && data.serviceCharge <= 20000000 &&
+        data.inspectionFee is number && data.inspectionFee >= 0 && data.inspectionFee <= 500000 &&
+        data.totalMoveIn is number && data.totalMoveIn >= 1000 && data.totalMoveIn <= 100000000 &&
+        data.status in ['verifying', 'live', 'rented'] &&
+        (!('rentedByName' in data) || (data.rentedByName is string && data.rentedByName.size() <= 100)) &&
+        (!('rentedByPhone' in data) || (data.rentedByPhone is string && data.rentedByPhone.size() <= 24)) &&
+        (!('rentedByStudentId' in data) || (data.rentedByStudentId is string && data.rentedByStudentId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'id', 'listingId', 'listingTitle', 'providerId', 'studentId',
+          'studentName', 'studentPhone', 'preferredDay', 'preferredTime',
+          'message', 'inspectionFee', 'status', 'reviewSubmitted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'listingId', 'listingTitle', 'providerId', 'studentId',
+          'studentName', 'studentPhone', 'preferredDay', 'preferredTime',
+          'message', 'inspectionFee', 'status', 'reviewSubmitted',
+          'interactionType', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.listingId) &&
+        data.listingTitle is string && data.listingTitle.size() >= 2 && data.listingTitle.size() <= 120 &&
+        isValidId(data.providerId) &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.studentPhone is string && data.studentPhone.size() >= 7 && data.studentPhone.size() <= 24 &&
+        data.preferredDay is string && data.preferredDay.size() >= 2 && data.preferredDay.size() <= 40 &&
+        data.preferredTime is string && data.preferredTime.size() >= 2 && data.preferredTime.size() <= 40 &&
+        data.message is string && data.message.size() <= 500 &&
+        data.inspectionFee is number && data.inspectionFee >= 0 && data.inspectionFee <= 500000 &&
+        data.status in ['pending', 'scheduled', 'rented_confirmed', 'declined'] &&
+        data.reviewSubmitted is bool &&
+        (!('interactionType' in data) || data.interactionType in ['enquiry', 'call', 'chat']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'id', 'listingId', 'enquiryId', 'studentId', 'studentFirstName',
+          'accuracyScore', 'comment', 'tookRoom', 'serviceFeeAcknowledged', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'listingId', 'enquiryId', 'studentId', 'studentFirstName',
+          'accuracyScore', 'comment', 'tookRoom', 'serviceFeeAcknowledged', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.listingId) &&
+        isValidId(data.enquiryId) &&
+        isValidId(data.studentId) &&
+        data.studentFirstName is string && data.studentFirstName.size() >= 1 && data.studentFirstName.size() <= 50 &&
+        data.accuracyScore is number && data.accuracyScore >= 1 && data.accuracyScore <= 5 &&
+        data.comment is string && data.comment.size() <= 500 &&
+        data.tookRoom is bool &&
+        data.serviceFeeAcknowledged is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. User profiles (strictly owner-private PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        (isOwner(userId) || isAdmin()) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'providerType', 'fullName', 'phone', 'email',
+          'idDocType', 'idNumber', 'preferences', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Property listings
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().status == 'live' ||
+        (isSignedIn() && (existing().providerId == request.auth.uid || isAdmin()))
+      );
+      allow list: if resource.data.status == 'live' ||
+        (isSignedIn() && (resource.data.providerId == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        incoming().id == listingId &&
+        incoming().providerId == request.auth.uid &&
+        (incoming().status == 'verifying' || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().providerId == existing().providerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Provider edits property details or costs before rented
+          (isOwner(existing().providerId) &&
+            existing().status != 'rented' &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'propertyType', 'address', 'institution', 'walkMinutes',
+              'roomsAvailable', 'facilities', 'photos', 'hasWalkthroughVideo',
+              'rentAmount', 'rentPeriod', 'agencyFee', 'agreementFee',
+              'cautionFee', 'serviceCharge', 'inspectionFee', 'totalMoveIn',
+              'updatedAt'
+            ])) ||
+          // Action: Provider marks a live listing as rented
+          (isOwner(existing().providerId) &&
+            existing().status == 'live' &&
+            incoming().status == 'rented' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'roomsAvailable', 'rentedByName', 'rentedByPhone',
+              'rentedByStudentId', 'updatedAt'
+            ]))
+        );
+      allow delete: if isAdmin() && isValidId(listingId);
+    }
+
+    // 3. Inspection enquiries
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isSignedIn() && (
+        existing().studentId == request.auth.uid ||
+        existing().providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid ||
+        resource.data.providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().id == enquiryId &&
+        incoming().studentId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().reviewSubmitted == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().listingId.matches('^catalog_[a-zA-Z0-9_]+$') &&
+            incoming().providerId == 'campusnest_verified') ||
+          (exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+            get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.providerId == incoming().providerId &&
+            get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.status == 'live')
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().listingId == existing().listingId &&
+        incoming().providerId == existing().providerId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Provider schedules or confirms/declines an enquiry
+          (isOwner(existing().providerId) &&
+            existing().status != 'rented_confirmed' &&
+            incoming().status in ['scheduled', 'rented_confirmed', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action: Student marks reviewSubmitted after taking room
+          (isOwner(existing().studentId) &&
+            incoming().reviewSubmitted == true &&
+            incoming().status == 'rented_confirmed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewSubmitted', 'status', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // 4. Post-rental accuracy reviews
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().tookRoom == true || isAdmin());
+      allow list: if resource.data.tookRoom == true || isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().studentId == request.auth.uid &&
+        incoming().tookRoom == true &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/enquiries/$(incoming().enquiryId)) &&
+        get(/databases/$(database)/documents/enquiries/$(incoming().enquiryId)).data.studentId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 5. Admins lookup (read-only by self)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // 6. Connection check doc (read-only harmless ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

@@ -1,0 +1,384 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and housing preferences for a CampusNest student or provider.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "provider"]
+        },
+        "providerType": {
+          "type": "string",
+          "enum": ["", "landlord", "agent"]
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "idDocType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "idNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Student housing search preferences"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "fullName", "phone", "email", "createdAt", "updatedAt"]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Verified or pending off-campus student room listing with full transparent cost breakdown.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "providerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "providerRole": {
+          "type": "string",
+          "enum": ["landlord", "agent"]
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Self-contain", "Single room", "Room and parlour", "Flat", "Shared room", "Mini flat", "Shared flat"]
+        },
+        "address": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "institution": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "walkMinutes": {
+          "type": "number"
+        },
+        "roomsAvailable": {
+          "type": "number"
+        },
+        "facilities": {
+          "type": "array"
+        },
+        "photos": {
+          "type": "array"
+        },
+        "hasWalkthroughVideo": {
+          "type": "boolean"
+        },
+        "rentAmount": {
+          "type": "number"
+        },
+        "rentPeriod": {
+          "type": "string",
+          "enum": ["year", "session", "semester", "month"]
+        },
+        "agencyFee": {
+          "type": "number"
+        },
+        "agreementFee": {
+          "type": "number"
+        },
+        "cautionFee": {
+          "type": "number"
+        },
+        "serviceCharge": {
+          "type": "number"
+        },
+        "inspectionFee": {
+          "type": "number"
+        },
+        "totalMoveIn": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verifying", "live", "rented"]
+        },
+        "rentedByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "rentedByPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "rentedByStudentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "providerId",
+        "providerName",
+        "providerRole",
+        "title",
+        "propertyType",
+        "address",
+        "institution",
+        "walkMinutes",
+        "roomsAvailable",
+        "facilities",
+        "photos",
+        "hasWalkthroughVideo",
+        "rentAmount",
+        "rentPeriod",
+        "agencyFee",
+        "agreementFee",
+        "cautionFee",
+        "serviceCharge",
+        "inspectionFee",
+        "totalMoveIn",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InspectionEnquiry": {
+      "title": "InspectionEnquiry",
+      "description": "Student inspection booking and enquiry sent to a property provider.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "preferredDay": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "preferredTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "inspectionFee": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "scheduled", "rented_confirmed", "declined"]
+        },
+        "reviewSubmitted": {
+          "type": "boolean"
+        },
+        "interactionType": {
+          "type": "string",
+          "enum": ["enquiry", "call", "chat"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "listingId",
+        "listingTitle",
+        "providerId",
+        "studentId",
+        "studentName",
+        "studentPhone",
+        "preferredDay",
+        "preferredTime",
+        "message",
+        "inspectionFee",
+        "status",
+        "reviewSubmitted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccuracyReview": {
+      "title": "AccuracyReview",
+      "description": "Post-rental listing accuracy rating and honest note for future students.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enquiryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentFirstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "accuracyScore": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "tookRoom": {
+          "type": "boolean"
+        },
+        "serviceFeeAcknowledged": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "listingId",
+        "enquiryId",
+        "studentId",
+        "studentFirstName",
+        "accuracyScore",
+        "comment",
+        "tookRoom",
+        "serviceFeeAcknowledged",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles and student housing preferences (PII isolated to owner/admin)."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Student housing property listings with transparent cost breakdown."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/InspectionEnquiry" },
+      "description": "Inspection bookings and enquiries linking a student to a property provider."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AccuracyReview" },
+      "description": "Post-rental listing accuracy reviews submitted by students after an enquiry."
+    }
+  }
+}
