@@ -126,37 +126,14 @@ async function sendVerificationEmail(params: {
     </div>
   `;
 
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-  if (resendKey) {
-    const fromAddress = process.env.EMAIL_FROM?.trim() || 'CampusNest <onboarding@resend.dev>';
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromAddress,
-        to: [params.to],
-        subject,
-        text,
-        html,
-      }),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      throw new Error(detail ? `Email provider rejected send: ${detail}` : 'Email provider rejected send.');
-    }
-    return;
-  }
-
   const smtpUser = process.env.SMTP_USER?.trim();
   const smtpPass = process.env.SMTP_PASS?.trim();
   const smtpHost =
     process.env.SMTP_HOST?.trim() ||
     (smtpUser?.toLowerCase().endsWith('@gmail.com') ? 'smtp.gmail.com' : '');
+  const hasSmtp = Boolean(smtpHost && smtpUser && smtpPass);
 
-  if (smtpHost && smtpUser && smtpPass) {
+  const sendViaSmtp = async (): Promise<void> => {
     const smtpPort = Number(process.env.SMTP_PORT) || 465;
     const transporter = nodemailer.createTransport({
       host: smtpHost,
@@ -175,6 +152,65 @@ async function sendVerificationEmail(params: {
       text,
       html,
     });
+  };
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const fromAddress = process.env.EMAIL_FROM?.trim() || 'CampusNest <onboarding@resend.dev>';
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddress,
+        to: [params.to],
+        subject,
+        text,
+        html,
+      }),
+    });
+    if (response.ok) {
+      return;
+    }
+
+    const detail = await response.text().catch(() => '');
+    let parsedMessage = '';
+    try {
+      const parsed = JSON.parse(detail) as { message?: string };
+      parsedMessage = parsed.message || '';
+    } catch {
+      parsedMessage = detail;
+    }
+
+    const isDomainTestingRestriction =
+      response.status === 403 ||
+      parsedMessage.toLowerCase().includes('only send testing emails') ||
+      parsedMessage.toLowerCase().includes('verify a domain');
+
+    if (hasSmtp) {
+      await sendViaSmtp();
+      return;
+    }
+
+    if (isDomainTestingRestriction) {
+      const domainErr = new Error(
+        'Resend is in testing mode and can only email your own Resend address. Verify a domain at resend.com/domains and set EMAIL_FROM, add Gmail SMTP_USER & SMTP_PASS in Secrets, or use Continue with Google.',
+      ) as Error & { code?: string };
+      domainErr.code = 'EMAIL_DOMAIN_RESTRICTED';
+      throw domainErr;
+    }
+
+    const providerErr = new Error(
+      parsedMessage || 'Email provider rejected send.',
+    ) as Error & { code?: string };
+    providerErr.code = 'EMAIL_PROVIDER_ERROR';
+    throw providerErr;
+  }
+
+  if (hasSmtp) {
+    await sendViaSmtp();
     return;
   }
 
@@ -233,7 +269,13 @@ async function startServer(): Promise<void> {
         });
         return;
       }
-      console.error('Failed to send verification email:', err);
+      if (codeName === 'EMAIL_DOMAIN_RESTRICTED') {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Email sender domain is not verified yet.',
+        });
+        return;
+      }
+      console.warn('Verification email delivery failed:', err instanceof Error ? err.message : err);
       res.status(502).json({
         error: 'We could not send the verification email right now. Please try again shortly.',
       });
