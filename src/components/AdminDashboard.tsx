@@ -26,8 +26,8 @@ type InspectedTarget =
 
 interface AdminDashboardProps {
   isAdmin: boolean;
-  adminEmail: string;
   signedInEmail?: string | null;
+  signedInName?: string | null;
   listings: PropertyListing[];
   enquiries: InspectionEnquiry[];
   reviews: AccuracyReview[];
@@ -72,8 +72,8 @@ function CardHamburgerButton({
 
 export function AdminDashboard({
   isAdmin,
-  adminEmail,
   signedInEmail,
+  signedInName,
   listings,
   enquiries,
   reviews,
@@ -87,6 +87,7 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [inspectedTarget, setInspectedTarget] = useState<InspectedTarget | null>(null);
 
   const [propertyStatusFilter, setPropertyStatusFilter] = useState<'all' | ListingStatus>('all');
@@ -106,17 +107,22 @@ export function AdminDashboard({
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
 
+  const adminDisplayName =
+    signedInName?.trim() || (signedInEmail ? signedInEmail.split('@')[0] : 'Admin');
+  const adminShortName = adminDisplayName.split(' ')[0] || 'Admin';
+
   useEffect(() => {
-    if (!navMenuOpen && !inspectedTarget) return;
+    if (!navMenuOpen && !inspectedTarget && !profileModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setNavMenuOpen(false);
+        setProfileModalOpen(false);
         setInspectedTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navMenuOpen, inspectedTarget]);
+  }, [navMenuOpen, inspectedTarget, profileModalOpen]);
 
   const userById = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -262,17 +268,7 @@ export function AdminDashboard({
         <HeroSticker doodle="house" tag="Admin desk 🛡️" title="CampusNest Operations" />
 
         <div className="cn-card space-y-3.5">
-          <div className="space-y-1">
-            <h2 className="text-[18px] font-semibold">Admin verification required</h2>
-            <p className="text-[14px] text-[var(--mut)]">
-              Sign in with your authorized admin Google account to review pending properties, inspect student activity, and manage users.
-            </p>
-            {signedInEmail && signedInEmail !== adminEmail && (
-              <p className="text-[13px] font-semibold bg-[var(--pop)] text-[var(--pop-tx)] border-2 border-[var(--ln)] rounded-[14px] px-3 py-2">
-                Currently signed in as {signedInEmail}. Switch to an authorized admin account to continue.
-              </p>
-            )}
-          </div>
+          <h2 className="text-[18px] font-semibold">Sign in to open Admin Desk</h2>
 
           {authError && (
             <p className="text-[13px] font-semibold bg-[var(--pop)] text-[var(--pop-tx)] border-2 border-[var(--ln)] rounded-[14px] px-3 py-2">
@@ -328,7 +324,7 @@ export function AdminDashboard({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -346,10 +342,11 @@ export function AdminDashboard({
         </div>
         <button
           type="button"
-          onClick={() => void onSignOutAdmin()}
-          className="cn-link min-h-[44px]"
+          onClick={() => setProfileModalOpen(true)}
+          aria-label="Open admin profile"
+          className="cn-chip min-h-[44px] py-1 px-3 text-[13px]"
         >
-          Sign out
+          👤 {adminShortName}
         </button>
       </div>
 
@@ -1757,6 +1754,51 @@ export function AdminDashboard({
                 </>
               );
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Admin Profile Modal (Sign out lives inside admin profile) */}
+      {profileModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin profile"
+          onClick={() => setProfileModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[440px] max-h-[85vh] overflow-y-auto cn-card space-y-4"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="cn-tag">🛡️ Admin profile</span>
+                <h3 className="text-[18px] font-semibold mt-1">{adminDisplayName}</h3>
+                {signedInEmail && (
+                  <p className="text-[13px] text-[var(--mut)]">{signedInEmail}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setProfileModalOpen(false)}
+                className="min-h-[44px] min-w-[44px] rounded-[12px] border-2 border-[var(--ln)] bg-[var(--card)] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setProfileModalOpen(false);
+                await onSignOutAdmin();
+              }}
+              className="cn-btn-secondary w-full"
+            >
+              Sign out
+            </button>
           </div>
         </div>
       )}

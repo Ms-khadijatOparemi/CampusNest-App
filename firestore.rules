@@ -20,11 +20,13 @@ service cloud.firestore {
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
+    function isPrimaryAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'khadijatoparemi.career@gmail.com';
+    }
     function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'khadijatoparemi.career@gmail.com'
-      );
+      // Demo mode: any verified Google sign-in email has admin access
+      return isVerifiedUser();
     }
 
     // Entity validators
@@ -160,6 +162,15 @@ service cloud.firestore {
         data.comment is string && data.comment.size() <= 500 &&
         data.tookRoom is bool &&
         data.serviceFeeAcknowledged is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'addedBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        (!('label' in data) || (data.label is string && data.label.size() <= 80)) &&
+        data.addedBy is string && data.addedBy.size() >= 5 && data.addedBy.size() <= 120 &&
         data.createdAt is timestamp;
     }
 
@@ -308,7 +319,24 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // 6. Connection check doc (read-only harmless ping)
+    // 6. Invited co-admin emails (managed by primary admin)
+    match /adminEmails/{emailId} {
+      allow get: if isVerifiedUser() && (
+        request.auth.token.email == emailId ||
+        isPrimaryAdmin()
+      );
+      allow list: if isPrimaryAdmin();
+      allow create: if isPrimaryAdmin() &&
+        emailId is string && emailId.size() >= 5 && emailId.size() <= 120 &&
+        isValidAdminInvite(incoming()) &&
+        incoming().email == emailId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPrimaryAdmin() &&
+        emailId is string && emailId.size() >= 5 && emailId.size() <= 120;
+    }
+
+    // 7. Connection check doc (read-only harmless ping)
     match /test/connection {
       allow get: if true;
       allow list, write: if false;

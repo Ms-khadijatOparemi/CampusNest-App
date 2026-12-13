@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { HeroSticker } from './DoodleWallpaper';
 import { InspectionEnquiry, UserProfile, formatNaira } from '../types/campusnest';
+import { sendEmailVerificationCode, verifyEmailVerificationCode } from '../utils/emailOtp';
 
 interface StudentOnboardingScreenProps {
   firebaseUser: FirebaseUser | null;
@@ -21,10 +22,6 @@ interface StudentOnboardingScreenProps {
   onSignOut: () => Promise<void>;
   onSwitchToProviders: () => void;
   onGoToReviewFromEnquiry: (enquiry: InspectionEnquiry) => void;
-}
-
-function generateSixDigitCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
 export function StudentOnboardingScreen({
@@ -51,9 +48,9 @@ export function StudentOnboardingScreen({
 
   // Email verification code step for sign-up
   const [verificationStep, setVerificationStep] = useState(false);
-  const [sentCode, setSentCode] = useState('');
   const [enteredCode, setEnteredCode] = useState('');
   const [codeNotice, setCodeNotice] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,11 +78,25 @@ export function StudentOnboardingScreen({
         return;
       }
 
-      const nextCode = generateSixDigitCode();
-      setSentCode(nextCode);
-      setEnteredCode('');
-      setCodeNotice(`Code sent to ${cleanEmail}`);
-      setVerificationStep(true);
+      setSendingCode(true);
+      try {
+        const result = await sendEmailVerificationCode({
+          email: cleanEmail,
+          fullName: fullName.trim(),
+          role: 'student',
+        });
+        setEnteredCode('');
+        setCodeNotice(result.message);
+        setVerificationStep(true);
+      } catch (err) {
+        setErrorText(
+          err instanceof Error
+            ? err.message
+            : 'Could not send verification code to your email.',
+        );
+      } finally {
+        setSendingCode(false);
+      }
       return;
     }
 
@@ -113,13 +124,12 @@ export function StudentOnboardingScreen({
     e.preventDefault();
     setErrorText('');
 
-    if (enteredCode.trim() !== sentCode) {
-      setErrorText('That code does not match. Check your email code and try again.');
-      return;
-    }
-
     setBusy(true);
     try {
+      await verifyEmailVerificationCode({
+        email: email.trim(),
+        code: enteredCode.trim(),
+      });
       await onCompleteStudentAuth({
         mode: 'signup',
         fullName: fullName.trim(),
@@ -133,12 +143,26 @@ export function StudentOnboardingScreen({
     }
   };
 
-  const handleResendCode = () => {
-    const nextCode = generateSixDigitCode();
-    setSentCode(nextCode);
-    setEnteredCode('');
+  const handleResendCode = async () => {
     setErrorText('');
-    setCodeNotice(`A new 6-digit code was sent to ${email.trim()}`);
+    setSendingCode(true);
+    try {
+      const result = await sendEmailVerificationCode({
+        email: email.trim(),
+        fullName: fullName.trim(),
+        role: 'student',
+      });
+      setEnteredCode('');
+      setCodeNotice(result.message);
+    } catch (err) {
+      setErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Could not resend verification code.',
+      );
+    } finally {
+      setSendingCode(false);
+    }
   };
 
   // Signed-in view on #s1: read-only profile details + optional Edit profile
@@ -237,17 +261,10 @@ export function StudentOnboardingScreen({
           <form onSubmit={handleVerifyCode} className="space-y-4">
             <div className="space-y-1">
               <span className="cn-tag">✉️ Email verification</span>
-              <h2 className="text-[18px] font-semibold">Enter your verification code</h2>
+              <h2 className="text-[18px] font-semibold">Check your email</h2>
               <p className="text-[14px] text-[var(--mut)]">
-                {codeNotice || `Enter the 6-digit code sent to ${email.trim()}`} to get access.
+                {codeNotice || `We sent a 6-digit code to ${email.trim()}.`} Check your inbox and spam folder, then enter it below.
               </p>
-            </div>
-
-            <div className="cn-photo-card flex items-center justify-between gap-3">
-              <span className="text-[13px] text-[var(--mut)]">Your verification code</span>
-              <span className="text-[18px] font-semibold tracking-widest tabular-nums text-[var(--acc)]">
-                {sentCode}
-              </span>
             </div>
 
             <div className="space-y-1">
@@ -290,10 +307,11 @@ export function StudentOnboardingScreen({
               </button>
               <button
                 type="button"
-                onClick={handleResendCode}
+                disabled={sendingCode}
+                onClick={() => void handleResendCode()}
                 className="cn-link min-h-[44px]"
               >
-                Resend code
+                {sendingCode ? 'Sending...' : 'Resend code'}
               </button>
             </div>
           </form>
@@ -384,12 +402,14 @@ export function StudentOnboardingScreen({
                 </p>
               )}
 
-              <button type="submit" disabled={busy} className="cn-btn w-full">
-                {busy
-                  ? 'Setting up...'
-                  : mode === 'signup'
-                    ? 'Create account 🚀'
-                    : 'Log in'}
+              <button type="submit" disabled={busy || sendingCode} className="cn-btn w-full">
+                {sendingCode
+                  ? 'Sending code to email...'
+                  : busy
+                    ? 'Setting up...'
+                    : mode === 'signup'
+                      ? 'Create account 🚀'
+                      : 'Log in'}
               </button>
             </form>
 

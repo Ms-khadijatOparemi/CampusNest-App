@@ -159,6 +159,13 @@ export interface AccuracyReview {
   createdAt?: unknown;
 }
 
+export interface AdminInvite {
+  email: string;
+  label?: string;
+  addedBy: string;
+  createdAt?: unknown;
+}
+
 export const DEFAULT_PREFERENCES: StudentPreferences = {
   institution: 'All institutions',
   preferredArea: '',

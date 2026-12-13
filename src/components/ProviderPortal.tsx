@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { PHOTO_PRESETS } from '../data/catalogListings';
 import { DoodleGlyph, HeroSticker } from './DoodleWallpaper';
+import { sendEmailVerificationCode, verifyEmailVerificationCode } from '../utils/emailOtp';
 import {
   AccuracyReview,
   FACILITIES,
@@ -116,9 +117,9 @@ export function ProviderPortal({
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [provVerifyStep, setProvVerifyStep] = useState(false);
-  const [provSentCode, setProvSentCode] = useState('');
   const [provEnteredCode, setProvEnteredCode] = useState('');
   const [provCodeNotice, setProvCodeNotice] = useState('');
+  const [provSendingCode, setProvSendingCode] = useState(false);
 
   // A2 / A6 filters & expandable card state
   const [statusFilter, setStatusFilter] = useState<'all' | 'live' | 'verifying' | 'rented'>('all');
@@ -253,11 +254,25 @@ export function ProviderPortal({
         return;
       }
 
-      const nextCode = String(Math.floor(100000 + Math.random() * 900000));
-      setProvSentCode(nextCode);
-      setProvEnteredCode('');
-      setProvCodeNotice(`Code sent to ${provEmail.trim()}`);
-      setProvVerifyStep(true);
+      setProvSendingCode(true);
+      try {
+        const result = await sendEmailVerificationCode({
+          email: provEmail.trim(),
+          fullName: provFullName.trim(),
+          role: 'provider',
+        });
+        setProvEnteredCode('');
+        setProvCodeNotice(result.message);
+        setProvVerifyStep(true);
+      } catch (err) {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Could not send verification code to your email.',
+        );
+      } finally {
+        setProvSendingCode(false);
+      }
       return;
     } else if (provPassword.length < 4) {
       setAuthError('Enter your password to log in.');
@@ -286,12 +301,12 @@ export function ProviderPortal({
   const handleVerifyProviderCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (provEnteredCode.trim() !== provSentCode) {
-      setAuthError('That code does not match. Check your email code and try again.');
-      return;
-    }
     setAuthBusy(true);
     try {
+      await verifyEmailVerificationCode({
+        email: provEmail.trim(),
+        code: provEnteredCode.trim(),
+      });
       await onCompleteProviderOnboarding({
         mode: 'signup',
         providerType,
@@ -509,17 +524,10 @@ export function ProviderPortal({
             <form onSubmit={handleVerifyProviderCode} className="space-y-4">
               <div className="space-y-1">
                 <span className="cn-tag">✉️ Email verification</span>
-                <h2 className="text-[18px] font-semibold">Enter your verification code</h2>
+                <h2 className="text-[18px] font-semibold">Check your email</h2>
                 <p className="text-[14px] text-[var(--mut)]">
-                  {provCodeNotice || `Enter the 6-digit code sent to ${provEmail.trim()}`} to get access.
+                  {provCodeNotice || `We sent a 6-digit code to ${provEmail.trim()}.`} Check your inbox and spam folder, then enter it below.
                 </p>
-              </div>
-
-              <div className="cn-photo-card flex items-center justify-between gap-3">
-                <span className="text-[13px] text-[var(--mut)]">Your verification code</span>
-                <span className="text-[18px] font-semibold tracking-widest tabular-nums text-[var(--acc)]">
-                  {provSentCode}
-                </span>
               </div>
 
               <div className="space-y-1">
@@ -566,16 +574,31 @@ export function ProviderPortal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const nextCode = String(Math.floor(100000 + Math.random() * 900000));
-                    setProvSentCode(nextCode);
-                    setProvEnteredCode('');
+                  disabled={provSendingCode}
+                  onClick={async () => {
                     setAuthError('');
-                    setProvCodeNotice(`A new 6-digit code was sent to ${provEmail.trim()}`);
+                    setProvSendingCode(true);
+                    try {
+                      const result = await sendEmailVerificationCode({
+                        email: provEmail.trim(),
+                        fullName: provFullName.trim(),
+                        role: 'provider',
+                      });
+                      setProvEnteredCode('');
+                      setProvCodeNotice(result.message);
+                    } catch (err) {
+                      setAuthError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Could not resend verification code.',
+                      );
+                    } finally {
+                      setProvSendingCode(false);
+                    }
                   }}
                   className="cn-link min-h-[44px]"
                 >
-                  Resend code
+                  {provSendingCode ? 'Sending...' : 'Resend code'}
                 </button>
               </div>
             </form>
@@ -710,12 +733,14 @@ export function ProviderPortal({
                   </p>
                 )}
 
-                <button type="submit" disabled={authBusy} className="cn-btn w-full">
-                  {authBusy
-                    ? 'Verifying...'
-                    : authMode === 'signup'
-                      ? 'Create account'
-                      : 'Log in'}
+                <button type="submit" disabled={authBusy || provSendingCode} className="cn-btn w-full">
+                  {provSendingCode
+                    ? 'Sending code to email...'
+                    : authBusy
+                      ? 'Verifying...'
+                      : authMode === 'signup'
+                        ? 'Create account'
+                        : 'Log in'}
                 </button>
               </form>
 

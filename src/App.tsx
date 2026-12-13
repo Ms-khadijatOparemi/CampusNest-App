@@ -29,7 +29,7 @@ import {
 } from './components/RoomFlowScreens';
 import { StudentOnboardingScreen } from './components/StudentOnboardingScreen';
 import { CATALOG_LISTINGS } from './data/catalogListings';
-import { ADMIN_EMAIL, OperationType, auth, db, googleProvider, handleFirestoreError } from './firebase';
+import { OperationType, auth, db, googleProvider, handleFirestoreError } from './firebase';
 import {
   AccuracyReview,
   DEFAULT_PREFERENCES,
@@ -391,9 +391,8 @@ function CampusNestApp() {
   const [authDefaultRole, setAuthDefaultRole] = useState<UserRole>('student');
   const [savingPrefs, setSavingPrefs] = useState(false);
 
-  const isAdmin = Boolean(
-    firebaseUser?.emailVerified && firebaseUser.email === ADMIN_EMAIL,
-  );
+  // Demo mode: any verified Google sign-in email can access the Admin Dashboard
+  const isAdmin = Boolean(firebaseUser?.emailVerified);
   const activeProfile = userProfile ?? localSessionProfile;
   const hasStudentSession = Boolean(firebaseUser && userProfile) || Boolean(localSessionProfile);
   const providerSessionReady = Boolean(
@@ -1098,7 +1097,7 @@ function CampusNestApp() {
       serviceCharge: payload.serviceCharge,
       inspectionFee: payload.inspectionFee,
       totalMoveIn: payload.totalMoveIn,
-      status: isAdmin ? 'live' : 'verifying',
+      status: 'verifying',
     };
 
     if (firebaseUser && userProfile) {
@@ -1563,8 +1562,8 @@ function CampusNestApp() {
           {screen === 'admin' && (
             <AdminDashboard
               isAdmin={isAdmin}
-              adminEmail={ADMIN_EMAIL}
               signedInEmail={firebaseUser?.email}
+              signedInName={firebaseUser?.displayName}
               listings={adminAllListings}
               enquiries={adminAllEnquiries}
               reviews={adminAllReviews}
